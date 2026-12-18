@@ -1,8 +1,8 @@
 [ภาษาไทย](README.md) | [English](README.en.md)
 
-# Smart Enterprise Building Infrastructure & Self-Healing Cluster
+# Multi-Zone Network Segmentation & HA Infrastructure Project
 
-A hands-on lab simulating a 4-floor enterprise office network with segmented security zones, network access control (NAC), encrypted remote management, a High Availability (HA) web cluster, centralized logging, and automated self-healing with Telegram alerts.
+A simulated 4-zone office network project featuring segmented security zones, Captive Portal-based network access control (NAC), encrypted remote management, an Active-Standby Nginx HA cluster, centralized logging, and alert-driven automated service recovery with Telegram notifications.
 
 Built on **Ubuntu Server 24.04 LTS** and **pfSense** (tuned to run within ~4.6 GB total VM RAM on a 16 GB Windows 11 laptop), paired with a **Cisco Packet Tracer** hardware simulation (`SmartBuilding-Topology.pkt`).
 
@@ -35,7 +35,7 @@ Built on **Ubuntu Server 24.04 LTS** and **pfSense** (tuned to run within ~4.6 G
 ## Remote Access & Management
 - **External Remote Access:** Admins connect via **WireGuard VPN (`10.200.0.0/24`, `UDP 51820`)** on `pfSense-GW` without exposing SSH directly to the WAN.
 - **Firewall WebGUI Access:** Accessed via SSH Local Port Forwarding (`ssh -L 8443:10.0.0.1:443`) through `Core-Router` as a Jump Host.
-- **Internal Control Plane (`VLAN 99`):** `Admin-Control` manages all nodes via **`Ed25519`** key-based SSH (`PermitRootLogin no`) and **Ansible**.
+- **Internal Control Plane (`VLAN 99`):** `Admin-Control` manages all nodes via SSH key-based authentication (`Ed25519`, `PermitRootLogin no`) and **Ansible**.
 
 ---
 
@@ -44,8 +44,8 @@ Built on **Ubuntu Server 24.04 LTS** and **pfSense** (tuned to run within ~4.6 G
 2. **Dynamic Routing & VPN (`FRRouting` + `WireGuard`):** OSPF Area 0 (`ip ospf passive` on LANs) + Hybrid Outbound NAT for building-wide Internet, eBGP peering (`AS 65001 <-> AS 65002`), and WireGuard VPN.
 3. **HA Web Cluster (`Nginx` + `Keepalived`):** Active/Standby VRRP (`VRID 51`, `pgrep -x nginx`, `weight 20`) managing VIP `10.10.30.10/24` with automatic failover and failback.
 4. **Automation & Centralized Logging (`Ansible` + `rsyslog`):** `heal-nginx.yml` recovery playbook and central `rsyslog` server (TCP/UDP `514`) storing per-host logs under `/var/log/remote/`.
-5. **Monitoring & Self-Healing (`Prometheus` + `Grafana` + `Alertmanager`):** `node_exporter` + `blackbox_exporter` (`http_2xx`), Grafana Dashboard (`ID 1860`), Telegram alerts, and a Python webhook listener (`self-healer.service`) running `ansible-playbook heal-nginx.yml` automatically on `NginxDown`.
-6. **East-West Isolation, Chaos Test & Packet Tracer:** `iptables FORWARD` rules on `Core-Router`, full-node shutdown chaos testing, and a matching Cisco Packet Tracer topology (`SmartBuilding-Topology.pkt` — see [PACKET_TRACER_GUIDE.md](PACKET_TRACER_GUIDE.md)).
+5. **Monitoring & Automated Service Recovery (`Prometheus` + `Grafana` + `Alertmanager`):** `node_exporter` + `blackbox_exporter` (`http_2xx`), Grafana Dashboard (`ID 1860`), Telegram alerts, and a Python webhook listener (`self-healer.service`) running `ansible-playbook heal-nginx.yml` automatically on `NginxDown`.
+6. **Inter-Zone Traffic Filtering, Chaos Test & Packet Tracer:** `iptables FORWARD` rules on `Core-Router`, full-node shutdown chaos testing, and a matching Cisco Packet Tracer topology (`SmartBuilding-Topology.pkt` — see [PACKET_TRACER_GUIDE.md](PACKET_TRACER_GUIDE.md)).
 
 ---
 
@@ -58,7 +58,7 @@ Built on **Ubuntu Server 24.04 LTS** and **pfSense** (tuned to run within ~4.6 G
 | **Switching & VLANs** | VMware `VMnet` + Packet Tracer (`.pkt`) | **Managed Switches** (802.1Q VLANs, Trunking, LACP) |
 | **HA Cluster** | `Nginx` + `Keepalived` (Active-Standby) | **ESXi / Proxmox Cluster** + **F5 / HAProxy** (Active-Active) |
 | **Automation & Logs** | `Ansible` CLI + `rsyslog` | **Ansible Automation Platform (AWX)** + **Grafana Loki / ELK / SIEM** |
-| **Observability & Self-Heal** | Prometheus + Alertmanager + Python Webhook | **Prometheus HA / Thanos** + **Event-Driven Ansible (EDA)** |
+| **Observability & Auto-Recovery** | Prometheus + Alertmanager + Python Webhook | **Prometheus HA / Thanos** + **Event-Driven Ansible (EDA)** |
 
 ---
 

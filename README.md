@@ -1,8 +1,8 @@
 [ภาษาไทย](README.md) | [English](README.en.md)
 
-# Smart Enterprise Building Infrastructure & Self-Healing Cluster
+# Multi-Zone Network Segmentation & HA Infrastructure Project
 
-โปรเจกต์จำลองระบบโครงสร้างพื้นฐานไอทีของอาคารสำนักงาน 4 ชั้น ที่แยกเครือข่ายตามระดับความปลอดภัย มีระบบยืนยันตัวตนก่อนใช้งาน, การเชื่อมต่อรีโมทจากระยะไกลแบบเข้ารหัส, Server Cluster ที่สลับเครื่องทำงานแทนกันได้เมื่อตัวหลักล่ม และระบบเฝ้าระวังที่สั่งซ่อมตัวเองอัตโนมัติพร้อมแจ้งเตือนผ่าน Telegram
+โปรเจกต์จำลองระบบโครงสร้างพื้นฐานไอทีแบบ 4 โซน (จำลองอาคารสำนักงาน 4 ชั้น) ที่แยกเครือข่ายตามระดับความปลอดภัย มีระบบยืนยันตัวตนก่อนใช้งาน, การเชื่อมต่อรีโมทจากระยะไกลแบบเข้ารหัส, Nginx HA Cluster ที่สลับเครื่องทำงานแทนกันได้เมื่อตัวหลักล่ม และระบบเฝ้าระวังที่สั่งกู้คืน service อัตโนมัติผ่าน Alertmanager + Webhook พร้อมแจ้งเตือนผ่าน Telegram
 
 ทั้งโปรเจกต์รันจริงบน Virtual Machine (Ubuntu Server 24.04 LTS และ pfSense) บนโน้ตบุ๊ก RAM 16 GB โดยคุมการใช้ RAM รวมของ VM ไว้ที่ประมาณ 4.6 GB และจำลองฝั่งฮาร์ดแวร์เครือข่าย Cisco ไว้ในไฟล์ Packet Tracer (`SmartBuilding-Topology.pkt`) ควบคู่กัน
 
@@ -37,7 +37,7 @@
 ## ระบบรีโมทและการบริหารจัดการจากระยะไกล
 - **จากภายนอกตึก (Remote Access):** เชื่อมต่อผ่านท่อ **WireGuard VPN (`10.200.0.0/24`)** บน `pfSense-GW` (พอร์ต `UDP 51820`) เพื่อมุดเข้าจัดการ `Admin-Control` และ `Cluster-Node1/2` โดยไม่ต้องเปิดพอร์ต SSH ออกสู่อินเทอร์เน็ต
 - **เข้าหน้าตั้งค่า Firewall ผ่าน Jump Host:** ใช้ SSH Local Port Forwarding (`ssh -L 8443:10.0.0.1:443`) มุดผ่าน `Core-Router` เข้าจัดการหน้าเว็บ `pfSense-GW`
-- **การคุมเครื่องภายในจากห้อง Admin (`VLAN 99`):** ใช้ SSH Key แบบ **`Ed25519`** จาก `Admin-Control` ไปยังทุกเครื่องโดยปิด `PermitRootLogin` และใช้ **Ansible** สั่งอัปเดต/แก้ไขค่าทุกเครื่องพร้อมกัน
+- **การคุมเครื่องภายในจากห้อง Admin (`VLAN 99`):** ใช้ SSH key-based authentication (`Ed25519`) จาก `Admin-Control` ไปยังทุกเครื่องโดยปิด `PermitRootLogin` และใช้ **Ansible** สั่งอัปเดต/แก้ไขค่าทุกเครื่องพร้อมกัน
 
 ---
 
@@ -46,8 +46,8 @@
 2. **Dynamic Routing & VPN (`FRRouting` + `WireGuard`):** เปิด OSPF Area 0 ระหว่าง `pfSense-GW` กับ `Core-Router` (`ip ospf passive` บนขา LAN) พร้อม Hybrid Outbound NAT เพื่อให้ทุกชั้นออกเน็ตได้ และทดสอบ eBGP Peering (`AS 65001 <-> AS 65002`)
 3. **High Availability Cluster (`Nginx` + `Keepalived`):** ทำ Active/Standby บน `Cluster-Node1` และ `Node2` ใช้ Virtual IP `10.10.30.10` โดยเช็ก Process `nginx` ทุก 2 วินาที หาก `nginx` ดับหรือปิดเครื่อง `Node1` ตัว VIP จะย้ายไป `Node2` ทันที
 4. **Automation & Centralized Logging (`Ansible` + `rsyslog`):** เขียน Playbook `heal-nginx.yml` สำหรับปลุก Web Server และตั้ง `rsyslog` พอร์ต `514` บน `Admin-Control` เพื่อรวม Log จากทุกเครื่องมาเก็บไว้ที่ `/var/log/remote/`
-5. **Monitoring & Self-Healing (`Prometheus` + `Grafana` + `Alertmanager`):** เก็บค่าเครื่องด้วย `node_exporter`, เช็กหน้าเว็บด้วย `blackbox_exporter`, แสดงกราฟบน Grafana (Dashboard `1860`), ส่งแจ้งเตือนเข้า Telegram และยิง Webhook (`self-healer.service`) สั่ง Ansible ซ่อม `nginx` อัตโนมัติเมื่อเว็บล่ม
-6. **East-West Firewall, Chaos Test & Packet Tracer:** วาง `iptables FORWARD` บน `Core-Router` กั้นการเข้าถึงข้ามชั้น, ทดสอบปิดเครื่อง `Node1` จริงเพื่อเช็กการสลับตัวและแจ้งเตือน Telegram และจำลองโครงข่ายทั้งหมดบน Cisco Packet Tracer (`SmartBuilding-Topology.pkt`)
+5. **Monitoring & Automated Service Recovery (`Prometheus` + `Grafana` + `Alertmanager`):** เก็บค่าเครื่องด้วย `node_exporter`, เช็กหน้าเว็บด้วย `blackbox_exporter`, แสดงกราฟบน Grafana (Dashboard `1860`), ส่งแจ้งเตือนเข้า Telegram และยิง Webhook (`self-healer.service`) สั่ง Ansible กู้คืน `nginx` อัตโนมัติเมื่อเว็บล่ม
+6. **Inter-Zone Firewall, Chaos Test & Packet Tracer:** วาง `iptables FORWARD` บน `Core-Router` กั้นการเข้าถึงข้ามชั้น, ทดสอบปิดเครื่อง `Node1` จริงเพื่อเช็กการสลับตัวและแจ้งเตือน Telegram และจำลองโครงข่ายทั้งหมดบน Cisco Packet Tracer (`SmartBuilding-Topology.pkt`)
 
 ---
 
@@ -90,6 +90,6 @@
 | Ansible Playbook ซ่อมเว็บอัตโนมัติ | [20-ansible-playbook-self-heal-changed.png](screenshots/20-ansible-playbook-self-heal-changed.png) |
 | รวม Log กลาง (`rsyslog`) | [21-centralized-logging-rsyslog.png](screenshots/21-centralized-logging-rsyslog.png) |
 | กราฟ Grafana Dashboard | [23-grafana-monitoring-dashboard.png](screenshots/23-grafana-monitoring-dashboard.png) |
-| Self-Healing + แจ้งเตือน Telegram | [25-self-healing-auto-recovery-telegram.png](screenshots/25-self-healing-auto-recovery-telegram.png) |
+| Automated Recovery + แจ้งเตือน Telegram | [25-self-healing-auto-recovery-telegram.png](screenshots/25-self-healing-auto-recovery-telegram.png) |
 | Chaos Test ปิดเครื่อง `Node1` จริง | [26-chaos-test-node1-shutdown-failover.png](screenshots/26-chaos-test-node1-shutdown-failover.png) / [27-chaos-test-telegram-firing-and-resolved.png](screenshots/27-chaos-test-telegram-firing-and-resolved.png) |
 | ผัง Packet Tracer | [29-packet-tracer-topology.png](screenshots/29-packet-tracer-topology.png) |
