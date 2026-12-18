@@ -1,0 +1,16 @@
+network:
+  version: 2
+  ethernets:
+    ens33:
+      addresses: [10.0.0.2/30]
+      routes:
+        - to: default
+          via: 10.0.0.1
+      nameservers:
+        addresses: [8.8.8.8, 1.1.1.1]
+    ens34:
+      addresses: [10.10.20.1/24]
+    ens35:
+      addresses: [10.10.30.1/24]
+    ens36:
+      addresses: [10.10.99.1/28]

@@ -1,0 +1,10 @@
+---
+- name: Self-Healing Web Cluster (Ensure Nginx is Running)
+  hosts: cluster
+  become: yes
+  tasks:
+    - name: Ensure nginx service is started and enabled
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: yes

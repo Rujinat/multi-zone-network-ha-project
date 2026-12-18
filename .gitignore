@@ -1,0 +1,27 @@
+# Personal session notes & scratch
+PROGRESS.md
+test-topology.jpeg
+
+# VMware / Virtual Machine disk & memory files (never commit!)
+*.vmdk
+*.vmem
+*.vmsd
+*.vmsn
+*.vmx
+*.vmxf
+*.nvram
+*.lck/
+*.zip
+*.tar.gz
+*.iso
+
+# Secrets & environment variables
+.env
+*.pem
+*.key
+id_ed25519*
+!*.pub
+
+# OS junk
+.DS_Store
+Thumbs.db
